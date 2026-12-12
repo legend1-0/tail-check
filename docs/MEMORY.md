@@ -1,5 +1,5 @@
 # Long Tail Hackathon — Memory / Handoff Notes
-_Last updated: 2026-12-12 (session 1). Paste this file into a new chat to continue._
+_Last updated: 2026-12-12 (session 1, later). Paste this file into a new chat to continue._
 
 ## Hackathon facts
 - **Long Tail**: a CoinGecko API hackathon on Solana (Superteam Earn x CoinGecko). https://superteam.fun/earn/hackathon/long-tail
@@ -12,7 +12,7 @@ _Last updated: 2026-12-12 (session 1). Paste this file into a new chat to contin
 
 ## What we built: TAIL CHECK (Consumer Apps track)
 "Will this Solana token survive?" A mobile-first PWA. Paste a mint, pool or $ticker → a 0–100 survival score with reasons.
-- Code: `/home/user/tail-check` (git repo, branch main, 1 commit). NOT PUSHED YET: needs a GitHub repo.
+- Code: https://github.com/legend1-0/tail-check (branch main, pushed).
 - Stack: zero-dependency Node 18+ server (`server.js`), Vercel entry `api/index.js` + `vercel.json`, vanilla JS PWA in `public/`.
 - `lib/gecko.js`: CoinGecko client. Env COINGECKO_API_KEY + COINGECKO_PLAN=pro|demo. With no key it falls back to the
   public GeckoTerminal API. Cache, merged in-flight requests, sliding-window rate limit, 429 retries.
@@ -33,8 +33,19 @@ _Last updated: 2026-12-12 (session 1). Paste this file into a new chat to contin
 - The gh CLI token is invalid. To push: the user creates an empty GitHub repo, then use add_repo (push access) + git push.
 
 ## TODO (next steps)
-- [ ] User creates GitHub repo `tail-check` → push
+- [~] User is filling the CoinGecko/Tally registration form (tracks: Consumer Apps + Analytics, Data & Media), which gets the Analyst API key
+- [x] Repo created and pushed: legend1-0/tail-check
+- [x] Registration form filled in (Consumer Apps + Analytics); 350-char pitch written
+- [x] UI overhaul with callacob-brain taste (see Design below)
 - [ ] Deploy (Vercel) with COINGECKO_API_KEY (Analyst key from the hackathon registration)
 - [ ] Record the demo video (script in docs/SUBMISSION.md), post the X thread
 - [ ] Fill in the Superteam Earn form before 15 Dec 23:59 UTC
 - Nice-to-haves: Seeker TWA build (Bubblewrap), Mobile Wallet Adapter, push alerts when a watched token dies
+
+## Design (UI overhaul, follows callacob-brain: emil-design-eng + mobile-native skills, lime/black taste)
+- Palette: black #0a0a0b, lime #d4ff3a (built), amber #ffc23a (watch), orange #ff7a2f (danger), red #ff3d55 (roadkill), paper #f4f4f0, grey #8a8a8f.
+- Type: Inter (opsz, Display cut) 780–800 weight, tight tracking; JetBrains Mono for numbers. Static film grain overlay.
+- Check screen: kinetic hero (word blur-in), tier-coloured verdict panel, odometer score, 10-segment factor strip (tap → jump to factor).
+- Floating capsule tab bar with a sliding lime indicator; lime toast; rows with tier edge plus filled score pill.
+- Share card (canvas 1080x1350) and OG image redesigned to match the panel.
+- Fixes: odometer uses clip-path (not overflow) so glyphs aren't clipped; Watch self-heals its baselines (base:'multi').

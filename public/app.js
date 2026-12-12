@@ -3,9 +3,9 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const TIER_COLOR = { built: '#3dffa2', watch: '#ffd23f', danger: '#ff8a3d', roadkill: '#ff4d6d' };
+const TIER_COLOR = { built: '#d4ff3a', watch: '#ffc23a', danger: '#ff7a2f', roadkill: '#ff3d55' };
 const TIER_LABEL = { built: 'Built to last', watch: 'Watch closely', danger: 'Living dangerously', roadkill: 'Likely roadkill' };
-const STATUS_COLOR = { good: '#3dffa2', warn: '#ffd23f', bad: '#ff4d6d', unknown: '#6b7385' };
+const STATUS_COLOR = { good: '#d4ff3a', warn: '#ffc23a', bad: '#ff3d55', unknown: '#5c5c63' };
 const EXAMPLES = [
   { label: '$BONK', q: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' },
   { label: '$WIF', q: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm' },
@@ -83,6 +83,8 @@ function show(tab, push = true) {
   current = tab;
   $$('.view').forEach((v) => (v.hidden = v.dataset.view !== tab));
   $$('.tabs button').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  const idx = ['check', 'fresh', 'watch', 'bag'].indexOf(tab);
+  $('.tab-ind').style.transform = `translateX(${idx * 100}%)`;
   if (push) history.pushState({ tab }, '', tab === 'check' ? (lastQuery ? `/?t=${encodeURIComponent(lastQuery)}` : '/') : `/#${tab}`);
   if (tab === 'fresh') loadFresh();
   if (tab === 'watch') loadWatch();
@@ -127,10 +129,10 @@ $('#paste').addEventListener('click', async () => {
 });
 
 function skeleton() {
-  return `<div class="card"><div class="tok"><div class="avatar skel"></div><div style="flex:1"><div class="skel" style="height:18px;width:55%"></div><div class="skel" style="height:12px;width:35%;margin-top:8px"></div></div></div>
-  <div class="verdict"><div class="skel" style="width:132px;height:132px;border-radius:50%"></div><div><div class="skel" style="height:24px;width:80%"></div><div class="skel" style="height:40px;margin-top:10px"></div></div></div>
-  <div class="skel" style="height:72px;margin-top:16px"></div></div>
-  <p class="hint" style="text-align:center">Pulling pools, holders and authorities from CoinGecko…</p>`;
+  return `<div class="result" aria-busy="true"><div class="tok"><div class="avatar skel"></div><div style="flex:1"><div class="skel" style="height:22px;width:55%"></div><div class="skel" style="height:12px;width:35%;margin-top:8px"></div></div></div>
+  <div class="skel" style="height:330px;border-radius:28px"></div>
+  <div class="stats"><div class="skel" style="height:64px"></div><div class="skel" style="height:64px"></div><div class="skel" style="height:64px"></div></div>
+  <p class="hint" style="text-align:center;margin-top:16px">Pulling pools, holders and authorities from CoinGecko…</p></div>`;
 }
 
 async function runCheck(q, push = true) {
@@ -141,6 +143,11 @@ async function runCheck(q, push = true) {
   $('#hero').classList.add('compact');
   const out = $('#result');
   out.innerHTML = skeleton();
+  // If the API is queueing (rate limit), say so instead of looking frozen.
+  setTimeout(() => {
+    const h = $('#result [aria-busy] .hint');
+    if (h && lastQuery === q) h.textContent = 'CoinGecko is busy. Your check is queued and will land in a few seconds…';
+  }, 5000);
   if (push) history.pushState({ tab: 'check' }, '', `/?t=${encodeURIComponent(q)}`);
   try {
     const data = await api(`/api/check?q=${encodeURIComponent(q)}`);
@@ -160,93 +167,113 @@ function renderSearch({ query, results }) {
   out.innerHTML = `<h3 class="sec">Pick a token · ${results.length} matches</h3><ul class="list">${results.map(rowFeed).join('')}</ul>`;
 }
 
-function ring(score, tier) {
-  const r = 56, c = 2 * Math.PI * r;
-  return `<div class="ring" role="img" aria-label="Survival score ${score} out of 100">
-    <svg viewBox="0 0 132 132"><circle class="ring-bg" cx="66" cy="66" r="${r}" fill="none" stroke-width="11"/>
-    <circle class="ring-fg" cx="66" cy="66" r="${r}" fill="none" stroke="${TIER_COLOR[tier]}" stroke-width="11" stroke-linecap="round"
-      stroke-dasharray="${c}" stroke-dashoffset="${c}" data-target="${c * (1 - score / 100)}"/></svg>
-    <div class="ring-val"><div><b class="t-${tier}" data-count="${score}">0</b><small>Survival</small></div></div></div>`;
+// Odometer: each digit is a 0–9 column that rolls into place (CSS transform, compositor-only).
+function odometer(n) {
+  const digits = String(n).split('');
+  return `<span class="odo" aria-hidden="true">${digits.map((d, i) => `<span class="odo-col" style="--d:${d};--i:${digits.length - 1 - i}"><span class="odo-reel">${'0123456789'.split('').map((x) => `<span>${x}</span>`).join('')}</span></span>`).join('')}</span>`;
+}
+
+// Factor strip: one segment per factor, width = its max weight, fill = points earned.
+function strip(factors) {
+  return `<div class="strip" aria-hidden="true">${factors.map((f, i) => `
+    <button class="seg-f s-${f.status}" tabindex="-1" style="--w:${f.max};--f:${(f.points / f.max).toFixed(3)};--i:${i}" data-jump="${esc(f.id)}" title="${esc(f.label)}: ${f.points}/${f.max}"><i></i></button>`).join('')}</div>`;
 }
 
 function sparkline(candles) {
   if (!candles || candles.length < 3) return '';
   const closes = candles.map((c) => c[4]);
   const min = Math.min(...closes), max = Math.max(...closes);
-  const W = 320, H = 72, pad = 4;
+  const W = 320, H = 64, pad = 4;
   const x = (i) => (i / (closes.length - 1)) * W;
   const y = (v) => (max === min ? H / 2 : pad + (1 - (v - min) / (max - min)) * (H - pad * 2));
   const pts = closes.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const chg = (closes.at(-1) / closes[0] - 1) * 100;
-  const col = chg >= 0 ? '#3dffa2' : '#ff4d6d';
+  const col = chg >= 0 ? '#d4ff3a' : '#ff3d55';
   const hours = Math.round((candles.at(-1)[0] - candles[0][0]) / 3600);
-  return `<div class="spark"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Price over the last ${hours} hours">
-    <defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
-    <polygon points="0,${H} ${pts} ${W},${H}" fill="url(#sg)"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
-    <div class="spark-meta"><span>${hours}h ago</span><span class="${pctClass(chg)}">${fmtPct(chg)}</span><span>now</span></div></div>`;
+  return `<div class="spark enter" style="--e:3"><div class="spark-head"><span class="kicker">${hours}h price</span><span class="num ${pctClass(chg)}">${fmtPct(chg)}</span></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Price over the last ${hours} hours">
+    <defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".2"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="0,${H} ${pts} ${W},${H}" fill="url(#sg)"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.75" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div>`;
 }
 
 const ICON = {
   eye: '<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   share: '<svg viewBox="0 0 24 24"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>',
-  x: '<svg viewBox="0 0 24 24"><path d="M4 4l16 16M20 4 4 20"/></svg>',
   copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>',
+  arrow: '<svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>',
 };
+const FLAG_ICON = { bad: '✕', warn: '!', good: '✓' };
+
+function watchBtn(on) { return `${on ? ICON.check : ICON.eye}<span>${on ? 'Watching' : 'Watch it'}</span>`; }
 
 function renderToken(d) {
   const t = d.token, tier = d.tier.key;
   const watched = isWatched(t.mint);
   const gtUrl = `https://www.geckoterminal.com/solana/pools/${d.pools[0]?.address || ''}`;
   $('#result').innerHTML = `
-  <div class="card reveal">
-    <div class="tok">${avatar(t.image, t.symbol)}
-      <div style="min-width:0"><div class="tok-name">${esc(t.name)}</div>
-        <div class="tok-sub"><span>$${esc(t.symbol)}</span><button class="mint" id="copy-mint" title="Copy mint">${short(t.mint)}</button></div></div>
-      <div class="price"><span class="num">${fmtPrice(t.priceUsd)}</span><small class="${pctClass(t.change24h)}">${fmtPct(t.change24h)} 24h</small></div>
-    </div>
-    <div class="verdict">${ring(d.score, tier)}
-      <div><div class="tier t-${tier}">${esc(d.tier.label)}</div><p class="blurb">${esc(d.tier.blurb)}</p></div></div>
-    ${d.flags.length ? `<div class="flags">${d.flags.map((f) => `<span class="flag ${f.level}">${esc(f.text)}</span>`).join('')}</div>` : ''}
-    <div class="stats">
-      <div class="stat"><span>Liquidity</span><b>${fmtUsd(d.liquidityUsd)}</b></div>
-      <div class="stat"><span>Age</span><b>${fmtAge(d.ageHours)}</b></div>
-      <div class="stat"><span>${t.marketCapUsd ? 'Mkt cap' : 'FDV'}</span><b>${fmtUsd(t.marketCapUsd || t.fdvUsd)}</b></div>
+  <article class="result">
+    <header class="tok enter" style="--e:0">${avatar(t.image, t.symbol)}
+      <div class="tok-id"><h2 class="tok-name">${esc(t.name)}</h2>
+        <div class="tok-sub"><span>$${esc(t.symbol)}</span><button class="mint" id="copy-mint" aria-label="Copy mint address">${short(t.mint)}${ICON.copy}</button></div></div>
+      <div class="price"><span class="num">${fmtPrice(t.priceUsd)}</span><small class="num ${pctClass(t.change24h)}">${fmtPct(t.change24h)}</small></div>
+    </header>
+
+    <section class="verdict v-${tier} enter" style="--e:1" role="img" aria-label="Survival score ${d.score} out of 100: ${esc(d.tier.label)}">
+      <div class="v-top"><span class="kicker">Survival score</span><span class="kicker">/ 100</span></div>
+      <div class="v-num">${odometer(d.score)}</div>
+      <div class="v-tier">${esc(d.tier.label)}</div>
+      ${strip(d.factors)}
+      <p class="v-blurb">${esc(d.tier.blurb)}</p>
+    </section>
+
+    ${d.flags.length ? `<ul class="flags enter" style="--e:2">${d.flags.map((f) => `<li class="flag ${f.level}"><b>${FLAG_ICON[f.level]}</b>${esc(f.text)}</li>`).join('')}</ul>` : ''}
+
+    <div class="stats enter" style="--e:2">
+      <div class="stat"><span class="kicker">Liquidity</span><b class="num">${fmtUsd(d.liquidityUsd)}</b></div>
+      <div class="stat"><span class="kicker">Age</span><b class="num">${fmtAge(d.ageHours)}</b></div>
+      <div class="stat"><span class="kicker">${t.marketCapUsd ? 'Mkt cap' : 'FDV'}</span><b class="num">${fmtUsd(t.marketCapUsd || t.fdvUsd)}</b></div>
     </div>
     ${sparkline(d.candles)}
-    <div class="actions">
-      <button class="btn ${watched ? 'on' : ''}" id="watch-btn">${ICON.eye}${watched ? 'Watching' : 'Watch it'}</button>
-      <button class="btn primary" id="share-btn">${ICON.share}Share card</button>
-    </div>
-  </div>
-  <h3 class="sec">Why ${d.score}?</h3>
-  <div class="card reveal" style="animation-delay:.06s">${d.factors.map((f) => `
-    <div class="factor"><div class="fl"><span class="dot s-${f.status}"></span>${esc(f.label)}</div><div class="fp">${f.points}/${f.max}</div>
-      <div class="bar"><i style="width:${(f.points / f.max) * 100}%;background:${STATUS_COLOR[f.status]}"></i></div>
-      <div class="fd">${esc(f.detail)}</div></div>`).join('')}
-  </div>
-  ${d.pools.length ? `<h3 class="sec">Top pools</h3><div class="card reveal" style="animation-delay:.1s">${d.pools.map((p) => `
-    <div class="pool"><a href="https://www.geckoterminal.com/solana/pools/${esc(p.address)}" target="_blank" rel="noopener"><b>${esc(p.name)}</b><small>${esc((p.dex || '').replace(/[-_]/g, ' '))} · ${ago(p.createdAt)} old</small></a>
-      <div style="text-align:right"><span class="num">${fmtUsd(p.liquidityUsd)}</span><small>vol ${fmtUsd(p.volume24h)}</small></div></div>`).join('')}</div>` : ''}
-  <div class="links">
-    <a href="${gtUrl}" target="_blank" rel="noopener">GeckoTerminal ↗</a>
-    ${t.coingeckoId ? `<a href="https://www.coingecko.com/en/coins/${esc(t.coingeckoId)}" target="_blank" rel="noopener">CoinGecko ↗</a>` : ''}
-    <a href="https://solscan.io/token/${esc(t.mint)}" target="_blank" rel="noopener">Solscan ↗</a>
-    ${t.twitter ? `<a href="https://x.com/${esc(t.twitter)}" target="_blank" rel="noopener">@${esc(t.twitter)} ↗</a>` : ''}
-  </div>
-  <p class="hint" style="margin-top:14px">Checked ${new Date(d.checkedAt).toLocaleTimeString()}. Scores describe on-chain data, not the future. Not financial advice.</p>`;
 
-  // animate ring + counter
-  requestAnimationFrame(() => {
-    const fg = $('.ring-fg'); if (fg) fg.style.strokeDashoffset = fg.dataset.target;
-    const el = $('[data-count]'); const target = +el.dataset.count; const t0 = performance.now();
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const step = (now) => { const k = reduce ? 1 : Math.min(1, (now - t0) / 900); el.textContent = Math.round(target * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  });
+    <div class="actions enter" style="--e:3">
+      <button class="btn ${watched ? 'on' : ''}" id="watch-btn">${watchBtn(watched)}</button>
+      <button class="btn primary" id="share-btn">${ICON.share}<span>Share card</span></button>
+    </div>
+
+    <h3 class="sec">Why ${d.score}<span>${d.factors.length} factors · CoinGecko onchain</span></h3>
+    <ol class="factors">${d.factors.map((f) => `
+      <li class="factor" id="f-${esc(f.id)}"><div class="fl"><span class="dot s-${f.status}"></span>${esc(f.label)}</div><div class="fp num"><b>${f.points}</b>/${f.max}</div>
+        <div class="bar"><i class="s-${f.status}" style="--f:${(f.points / f.max).toFixed(3)}"></i></div>
+        <p class="fd">${esc(f.detail)}</p></li>`).join('')}
+    </ol>
+
+    ${d.pools.length ? `<h3 class="sec">Top pools<span>${d.pools.length} on Solana</span></h3><ul class="pools">${d.pools.map((p) => `
+      <li><a class="pool" href="https://www.geckoterminal.com/solana/pools/${esc(p.address)}" target="_blank" rel="noopener">
+        <div><b>${esc(p.name)}</b><small>${esc((p.dex || '').replace(/[-_]/g, ' '))} · ${ago(p.createdAt)} old</small></div>
+        <div class="r"><span class="num">${fmtUsd(p.liquidityUsd)}</span><small class="num">vol ${fmtUsd(p.volume24h)}</small></div></a></li>`).join('')}</ul>` : ''}
+
+    <nav class="links">
+      <a href="${gtUrl}" target="_blank" rel="noopener">GeckoTerminal${ICON.arrow}</a>
+      ${t.coingeckoId ? `<a href="https://www.coingecko.com/en/coins/${esc(t.coingeckoId)}" target="_blank" rel="noopener">CoinGecko${ICON.arrow}</a>` : ''}
+      <a href="https://solscan.io/token/${esc(t.mint)}" target="_blank" rel="noopener">Solscan${ICON.arrow}</a>
+      ${t.twitter ? `<a href="https://x.com/${esc(t.twitter)}" target="_blank" rel="noopener">@${esc(t.twitter)}${ICON.arrow}</a>` : ''}
+    </nav>
+    <p class="fine">Checked ${new Date(d.checkedAt).toLocaleTimeString()}. Scores describe onchain data, not the future. Not financial advice.</p>
+  </article>`;
+
+  // Roll the odometer and fill the strip on the next frame so the transitions run.
+  requestAnimationFrame(() => requestAnimationFrame(() => $('.result')?.classList.add('in')));
 
   $('#copy-mint').onclick = () => navigator.clipboard?.writeText(t.mint).then(() => toast('Mint copied'));
   $('#watch-btn').onclick = () => toggleWatch(d);
   $('#share-btn').onclick = () => shareCard(d);
+  $$('.seg-f').forEach((s) => (s.onclick = () => {
+    const el = document.getElementById(`f-${s.dataset.jump}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    el.classList.remove('ping'); void el.offsetWidth; el.classList.add('ping');
+  }));
 }
 
 function toggleWatch(d) {
@@ -255,16 +282,16 @@ function toggleWatch(d) {
   else {
     w.unshift({ mint: d.token.mint, symbol: d.token.symbol, name: d.token.name, image: d.token.image, savedAt: new Date().toISOString(),
       liq: d.liquidityUsd, price: d.token.priceUsd, score: d.score, tier: d.tier.key });
-    toast(`Watching $${d.token.symbol}. Check back to see if it survived.`);
+    toast(`Watching $${d.token.symbol}`);
     // Baseline from the same endpoint the watch list re-checks with, so deltas compare like with like.
     api(`/api/tokens?mints=${d.token.mint}`).then(({ tokens }) => {
       const t = tokens[d.token.mint]; if (!t) return;
-      setWatch(getWatch().map((x) => (x.mint === t.mint ? { ...x, liq: t.liquidityUsd, price: t.priceUsd ?? x.price } : x)));
+      setWatch(getWatch().map((x) => (x.mint === t.mint ? { ...x, liq: t.liquidityUsd, price: t.priceUsd ?? x.price, base: 'multi' } : x)));
     }).catch(() => {});
   }
   setWatch(w);
   const b = $('#watch-btn');
-  if (b) { const on = isWatched(d.token.mint); b.classList.toggle('on', on); b.innerHTML = `${ICON.eye}${on ? 'Watching' : 'Watch it'}`; }
+  if (b) { const on = isWatched(d.token.mint); b.classList.toggle('on', on); b.innerHTML = watchBtn(on); }
 }
 
 // ---------------- share card ----------------
@@ -284,50 +311,62 @@ async function drawCard(d) {
   c.width = W; c.height = H;
   const x = c.getContext('2d');
   const col = TIER_COLOR[d.tier.key];
-  const F = (w, s, mono) => `${w} ${s}px ${mono ? "'JetBrains Mono', monospace" : "'Space Grotesk', system-ui, sans-serif"}`;
+  const BLACK = '#0a0a0b', PAPER = '#f4f4f0', GREY = '#8a8a8f';
+  const F = (w, s, mono) => `${w} ${s}px ${mono ? "'JetBrains Mono', monospace" : "Inter, system-ui, sans-serif"}`;
+  const track = (t, px) => { x.letterSpacing = `${px}px`; return t; };
 
-  x.fillStyle = '#0b0d12'; x.fillRect(0, 0, W, H);
-  let g = x.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, 760); g.addColorStop(0, col + '40'); g.addColorStop(1, '#0b0d1200');
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
-  g = x.createRadialGradient(0, H, 0, 0, H, 700); g.addColorStop(0, '#9d8cff30'); g.addColorStop(1, '#0b0d1200');
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = BLACK; x.fillRect(0, 0, W, H);
 
-  // header
-  x.strokeStyle = '#3dffa2'; x.lineWidth = 7; x.lineCap = 'round';
-  x.beginPath(); x.arc(110, 110, 30, Math.PI * 0.83, Math.PI * 0.83 + 2.6 * 1.21); x.stroke();
-  x.beginPath(); x.moveTo(95, 113); x.lineTo(106, 124); x.lineTo(126, 101); x.stroke();
-  x.fillStyle = '#eef1f6'; x.font = F(700, 44); x.fillText('Tail Check', 160, 126);
-  x.fillStyle = '#8b93a5'; x.font = F(500, 30, true); x.textAlign = 'right'; x.fillText(new Date().toISOString().slice(0, 10), W - 80, 124); x.textAlign = 'left';
+  // header: lime tile logo + wordmark
+  x.fillStyle = '#d4ff3a'; rr(x, 72, 64, 60, 60, 18); x.fill();
+  x.strokeStyle = BLACK; x.lineWidth = 7; x.lineCap = 'round'; x.lineJoin = 'round';
+  x.beginPath(); x.moveTo(87, 96); x.lineTo(98, 107); x.lineTo(118, 84); x.stroke();
+  x.fillStyle = PAPER; x.font = F(750, 40); x.fillText(track('Tail Check', -1.5), 150, 107);
+  x.fillStyle = GREY; x.font = F(500, 26, true); x.textAlign = 'right'; x.fillText(track(new Date().toISOString().slice(0, 10), 0), W - 72, 104); x.textAlign = 'left';
 
-  // token
+  // token line
   const img = await loadImg(d.token.image);
-  x.save(); x.beginPath(); x.arc(160, 290, 80, 0, Math.PI * 2); x.closePath(); x.fillStyle = '#1b2029'; x.fill(); x.clip();
-  if (img) x.drawImage(img, 80, 210, 160, 160);
-  else { x.fillStyle = '#8b93a5'; x.font = F(700, 64); x.textAlign = 'center'; x.fillText(d.token.symbol.slice(0, 2).toUpperCase(), 160, 313); x.textAlign = 'left'; }
+  x.save(); x.beginPath(); x.arc(122, 230, 50, 0, Math.PI * 2); x.closePath(); x.fillStyle = '#1c1c1f'; x.fill(); x.clip();
+  if (img) x.drawImage(img, 72, 180, 100, 100);
+  else { x.fillStyle = GREY; x.font = F(700, 38); x.textAlign = 'center'; x.fillText(d.token.symbol.slice(0, 2).toUpperCase(), 122, 244); x.textAlign = 'left'; }
   x.restore();
-  x.fillStyle = '#eef1f6'; x.font = F(700, 76);
-  let name = `$${d.token.symbol}`; while (x.measureText(name).width > 760 && name.length > 4) name = name.slice(0, -2) + '…';
-  x.fillText(name, 280, 290);
-  x.fillStyle = '#8b93a5'; x.font = F(500, 32, true); x.fillText(`${short(d.token.mint)} · ${fmtPrice(d.token.priceUsd)}`, 284, 345);
+  x.fillStyle = PAPER; x.font = F(780, 64);
+  let name = track(`$${d.token.symbol}`, -2.5); while (x.measureText(name).width > 820 && name.length > 4) name = name.slice(0, -2) + '…';
+  x.fillText(name, 196, 236);
+  x.fillStyle = GREY; x.font = F(500, 28, true); x.fillText(track(`${short(d.token.mint)}  ${fmtPrice(d.token.priceUsd)}`, 0), 198, 278);
 
-  // ring
-  const cx = W / 2, cy = 690, R = 220;
-  x.lineWidth = 44; x.strokeStyle = '#1b2029'; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.stroke();
-  x.strokeStyle = col; x.lineCap = 'round'; x.beginPath(); x.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * Math.max(d.score, 1)) / 100); x.stroke();
-  x.fillStyle = col; x.font = F(700, 190, true); x.textAlign = 'center'; x.fillText(String(d.score), cx, cy + 50);
-  x.fillStyle = '#5b6374'; x.font = F(600, 30); x.fillText('SURVIVAL SCORE / 100', cx, cy + 112);
-  x.fillStyle = col; x.font = F(700, 72); x.fillText(d.tier.label, cx, 1010);
+  // verdict panel
+  const px = 72, py = 340, pw = W - 144, ph = 700;
+  x.fillStyle = col; rr(x, px, py, pw, ph, 56); x.fill();
+  x.fillStyle = 'rgba(10,10,11,.62)'; x.font = F(650, 24); x.fillText(track('SURVIVAL SCORE', 4), px + 48, py + 70);
+  x.textAlign = 'right'; x.fillText(track('/ 100', 4), px + pw - 48, py + 70); x.textAlign = 'left';
+  x.fillStyle = BLACK; x.font = F(800, 340); x.fillText(track(String(d.score), -22), px + 30, py + 370);
+  x.font = F(780, 76); x.fillText(track(d.tier.label, -3), px + 48, py + 480);
+  // factor strip
+  const total = d.factors.reduce((s, f) => s + f.max, 0), gap = 6, sw = pw - 96 - gap * (d.factors.length - 1);
+  let sx = px + 48;
+  d.factors.forEach((f) => {
+    const w = (f.max / total) * sw;
+    x.fillStyle = 'rgba(10,10,11,.16)'; rr(x, sx, py + 530, w, 26, 6); x.fill();
+    x.fillStyle = BLACK; if (f.points > 0) { rr(x, sx, py + 530, Math.max(6, w * (f.points / f.max)), 26, 6); x.fill(); }
+    sx += w + gap;
+  });
+  x.fillStyle = 'rgba(10,10,11,.75)'; x.font = F(500, 30);
+  const words = d.tier.blurb.split(' '); let line = '', ly = py + 620;
+  for (const w of words) { const t = line ? `${line} ${w}` : w; if (x.measureText(track(t, -.3)).width > pw - 96) { x.fillText(line, px + 48, ly); line = w; ly += 40; } else line = t; }
+  x.fillText(line, px + 48, ly);
 
   // stats
   const stats = [['LIQUIDITY', fmtUsd(d.liquidityUsd)], ['AGE', fmtAge(d.ageHours)], ['HOLDERS', d.token.holders ? Intl.NumberFormat('en', { notation: 'compact' }).format(d.token.holders) : '–']];
   stats.forEach(([k, v], i) => {
-    const bx = 80 + i * 314, by = 1070;
-    x.fillStyle = '#151922'; rr(x, bx, by, 290, 130, 26); x.fill();
-    x.fillStyle = '#5b6374'; x.font = F(600, 24); x.fillText(k, bx + 145, by + 46);
-    x.fillStyle = '#eef1f6'; x.font = F(700, 44, true); x.fillText(v, bx + 145, by + 102);
+    const bw = (pw - 32) / 3, bx = px + i * (bw + 16), by = 1072;
+    x.strokeStyle = '#262629'; x.lineWidth = 2; rr(x, bx, by, bw, 132, 30); x.stroke();
+    x.fillStyle = GREY; x.font = F(650, 20); x.fillText(track(k, 3), bx + 28, by + 48);
+    x.fillStyle = PAPER; x.font = F(700, 44, true); x.fillText(track(v, -1.5), bx + 28, by + 102);
   });
-  x.fillStyle = '#5b6374'; x.font = F(500, 26); x.fillText('Data: CoinGecko onchain API · Not financial advice', cx, 1280);
-  x.textAlign = 'left';
+  x.fillStyle = '#5c5c63'; x.font = F(500, 24); x.textAlign = 'center';
+  x.fillText(track('Data: CoinGecko onchain API  ·  Not financial advice', 0), W / 2, 1286);
+  x.textAlign = 'left'; x.letterSpacing = '0px';
   return c;
 }
 
@@ -353,7 +392,7 @@ async function shareCard(d) {
 // ---------------- FRESH ----------------
 let freshKind = 'new', freshTimer = null, freshItems = [];
 function rowFeed(i) {
-  return `<li class="row" data-mint="${esc(i.baseMint)}">${avatar(i.image, i.symbol, 'sm')}
+  return `<li class="row r-${i.quick.tier}" data-mint="${esc(i.baseMint)}">${avatar(i.image, i.symbol, 'sm')}
     <div class="main"><div class="nm">$${esc(i.symbol)} <span style="color:var(--dim);font-weight:400">${esc(i.tokenName && i.tokenName !== i.symbol ? i.tokenName : '')}</span></div>
       <div class="meta">${fmtAge(i.quick.ageHours ?? (Date.now() - Date.parse(i.createdAt)) / 3.6e6)} · liq ${fmtUsd(i.liquidityUsd)} · <span class="${pctClass(i.change.h1)}">${fmtPct(i.change.h1)} 1h</span></div></div>
     <span class="pill p-${i.quick.tier}" title="${esc(i.quick.label)} (quick read)">${i.quick.score}</span></li>`;
@@ -405,8 +444,15 @@ async function loadWatch() {
   let now = {};
   try { now = (await api(`/api/tokens?mints=${w.map((x) => x.mint).join(',')}`)).tokens; }
   catch (e) { toast(e.message); }
+  // Baselines must come from the same endpoint as the re-check; repair any saved before that landed.
+  let healed = false;
+  for (const x of w) {
+    const n = now[x.mint];
+    if (n && x.base !== 'multi') { x.liq = n.liquidityUsd; x.price = n.priceUsd ?? x.price; x.base = 'multi'; healed = true; }
+  }
+  if (healed) setWatch(w);
   const rows = w.map((x) => ({ x, s: survival(x, now[x.mint]), n: now[x.mint] }));
-  const row = ({ x, s, n }) => `<li class="row" data-mint="${esc(x.mint)}">${avatar(x.image, x.symbol, 'sm')}
+  const row = ({ x, s, n }) => `<li class="row ${s.state === 'dead' ? '' : s.state === 'hurt' ? 'r-danger' : 'r-built'}" data-mint="${esc(x.mint)}">${avatar(x.image, x.symbol, 'sm')}
     <div class="main"><div class="nm">$${esc(x.symbol)}</div><div class="meta">saved ${ago(x.savedAt)} ago at ${x.score}/100 · liq ${fmtUsd(x.liq)} → ${fmtUsd(n?.liquidityUsd)}</div></div>
     <div class="delta"><b class="${pctClass(s.priceChg)}">${fmtPct(s.priceChg)}</b><span class="${pctClass(s.liqChg)}">liq ${fmtPct(s.liqChg)}</span></div>
     <span class="pill ${s.state === 'dead' ? 'p-dead' : s.state === 'hurt' ? 'p-danger' : 'p-built'}">${s.state === 'dead' ? 'RIP' : s.state === 'hurt' ? 'HURT' : 'ALIVE'}</span>
@@ -509,7 +555,7 @@ async function scanBag(owner) {
     const wa = $('#watch-all');
     if (wa) wa.onclick = () => {
       const w = getWatch(); const have = new Set(w.map((x) => x.mint));
-      longTail.filter((r) => !have.has(r.mint)).forEach((r) => w.push({ mint: r.mint, symbol: r.t.symbol, name: r.t.name, image: r.t.image, savedAt: new Date().toISOString(), liq: r.t.liquidityUsd, price: r.t.priceUsd, score: r.t.quick?.score ?? 0, tier: r.t.quick?.tier || 'roadkill' }));
+      longTail.filter((r) => !have.has(r.mint)).forEach((r) => w.push({ mint: r.mint, symbol: r.t.symbol, name: r.t.name, image: r.t.image, savedAt: new Date().toISOString(), base: 'multi', liq: r.t.liquidityUsd, price: r.t.priceUsd, score: r.t.quick?.score ?? 0, tier: r.t.quick?.tier || 'roadkill' }));
       setWatch(w); toast('Added to Survival watch');
     };
   } catch (e) {

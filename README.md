@@ -10,6 +10,12 @@ Built for **Long Tail: a CoinGecko API hackathon on Solana** (Superteam Earn × 
   <img src="docs/share-card.png" width="250" alt="Shareable survival card">
 </p>
 
+## Design
+
+Black base, lime brand (`#D4FF3A`), paper-white type. Inter Display headlines lead the design, and all numbers use mono. The verdict is a tier-coloured panel with an **odometer** score (each digit rolls into place) and a **10-segment factor strip** where segment width = the factor's weight and fill = the points earned. Tap a segment to jump to its explanation.
+
+Motion follows design-engineering rules: custom ease-out curves, press feedback at `scale(.97)`, transform/opacity only, staggered entrances, hover effects only on devices with a mouse, and a reduced-motion mode that keeps fades but drops movement. Mobile-native details: safe-area insets, `dvh`, 16px inputs, no tap flash, no pull-to-refresh hijack, and a floating tab bar with a sliding indicator.
+
 ## The problem
 
 Thousands of tokens launch on Solana every day, and most of them are dead within 24 hours. Before buying, people either ape in blind or open five tabs (DEX screener, holder explorer, authority checker, socials) and still have no clear answer.
