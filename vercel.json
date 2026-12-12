@@ -1,7 +1,9 @@
 {
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "public",
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/((?!api/|.*\\..*).*)", "destination": "/index.html" }
-  ],
-  "outputDirectory": "public"
+  ]
 }

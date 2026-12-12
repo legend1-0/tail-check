@@ -4,7 +4,7 @@
   "description": "Survival odds for long-tail Solana tokens, powered by the CoinGecko onchain API.",
   "type": "module",
   "license": "MIT",
-  "engines": { "node": ">=18" },
+  "engines": { "node": "22.x" },
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
