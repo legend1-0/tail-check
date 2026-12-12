@@ -1,0 +1,13 @@
+{
+  "name": "tail-check",
+  "version": "1.0.0",
+  "description": "Survival odds for long-tail Solana tokens, powered by the CoinGecko onchain API.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js"
+  }
+}

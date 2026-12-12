@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tail Check: will this Solana token survive?</title>
+  <meta name="description" content="Survival odds for long-tail Solana tokens. Paste any mint and get an explainable 0–100 score from CoinGecko onchain data.">
+  <meta name="theme-color" content="#0b0d12">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta property="og:title" content="Tail Check">
+  <meta property="og:description" content="Will this Solana token survive? Explainable survival odds from CoinGecko onchain data.">
+  <meta property="og:image" content="/icons/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/" data-tab="check" aria-label="Tail Check home">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#logo"/></svg>
+      <span>Tail&nbsp;Check</span>
+    </a>
+    <div class="ticker" id="ticker" title="SOL price from CoinGecko"></div>
+  </header>
+
+  <main id="app">
+    <!-- CHECK -->
+    <section class="view" id="view-check" data-view="check">
+      <div class="hero" id="hero">
+        <h1>Will it <em>survive</em>?</h1>
+        <p class="sub">Paste any Solana token. Get explainable survival odds from CoinGecko onchain data in seconds.</p>
+      </div>
+      <form class="search" id="search" autocomplete="off">
+        <input id="q" name="q" type="text" inputmode="search" spellcheck="false" placeholder="Mint, pool address or $ticker" aria-label="Token mint, pool address or ticker">
+        <button type="button" class="icon-btn" id="paste" aria-label="Paste from clipboard" title="Paste">
+          <svg viewBox="0 0 24 24"><path d="M9 4h6v2H9zM7 5H5v15h14V5h-2v3H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="submit" class="go">Check</button>
+      </form>
+      <div class="chips" id="examples"></div>
+      <div id="result"></div>
+    </section>
+
+    <!-- FRESH -->
+    <section class="view" id="view-fresh" data-view="fresh" hidden>
+      <div class="view-head">
+        <h2>Fresh on Solana</h2>
+        <div class="seg" role="tablist">
+          <button role="tab" data-kind="new" aria-selected="true">New</button>
+          <button role="tab" data-kind="trending" aria-selected="false">Trending</button>
+        </div>
+      </div>
+      <label class="toggle"><input type="checkbox" id="hide-roadkill"> Hide "Likely roadkill"</label>
+      <p class="hint" id="fresh-meta"></p>
+      <ul class="list" id="fresh-list"></ul>
+    </section>
+
+    <!-- WATCH -->
+    <section class="view" id="view-watch" data-view="watch" hidden>
+      <div class="view-head"><h2>Survival watch</h2></div>
+      <p class="hint">Save a token and Tail Check tracks whether it is still alive: liquidity and price since the day you saved it.</p>
+      <div id="watch-summary"></div>
+      <ul class="list" id="watch-list"></ul>
+      <h3 class="grave-title" id="grave-title" hidden>Graveyard</h3>
+      <ul class="list grave" id="grave-list"></ul>
+    </section>
+
+    <!-- BAG -->
+    <section class="view" id="view-bag" data-view="bag" hidden>
+      <div class="view-head"><h2>Bag check</h2></div>
+      <p class="hint">Connect a Solana wallet, or paste any address, to score every token you hold. Read-only: nothing is signed.</p>
+      <div class="bag-actions">
+        <button class="go wide" id="connect">Connect wallet</button>
+        <form class="search slim" id="bag-form" autocomplete="off">
+          <input id="owner" type="text" spellcheck="false" placeholder="…or paste a wallet address" aria-label="Wallet address">
+          <button type="submit" class="go">Scan</button>
+        </form>
+      </div>
+      <div id="bag-result"></div>
+      <details class="settings">
+        <summary>RPC settings</summary>
+        <label>Solana RPC URL <input id="rpc" type="url" spellcheck="false"></label>
+        <p class="hint">The public RPC is rate-limited. Paste your own (Helius, Triton, QuickNode…) for big wallets.</p>
+      </details>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Sections">
+    <button data-tab="check" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Check</button>
+    <button data-tab="fresh"><svg viewBox="0 0 24 24"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5z"/></svg>Fresh</button>
+    <button data-tab="watch"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>Watch<span class="badge" id="watch-count" hidden></span></button>
+    <button data-tab="bag"><svg viewBox="0 0 24 24"><path d="M4 8h16l-1.2 11.5a1.5 1.5 0 0 1-1.5 1.5H6.7a1.5 1.5 0 0 1-1.5-1.5zM8.5 8V6.5a3.5 3.5 0 0 1 7 0V8"/></svg>Bag</button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <footer class="foot">
+    Data: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> onchain endpoints · <span id="source"></span><br>
+    Not financial advice. Scores describe data, not the future.
+  </footer>
+
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="logo" viewBox="0 0 32 32">
+      <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="58 100" stroke-linecap="round" transform="rotate(-210 16 16)"/>
+      <path d="M10 17.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
